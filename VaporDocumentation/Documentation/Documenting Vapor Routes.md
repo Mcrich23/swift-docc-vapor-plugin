@@ -52,6 +52,42 @@ endpoint pages. Vapor's `.description("...")` supplies an optional endpoint summ
 Route extraction reads source and compiler symbol graphs; it does not start the application,
 connect to a database, or execute registration code.
 
+## Customize generated topics
+
+Add an optional `.docc.yaml` at the package root to customize generated endpoint topics:
+
+```yaml
+endpoints:
+  order:
+    - /v2/items
+    - /v2/users
+  hide:
+    - /admin
+  exclude:
+    - /debug
+```
+
+`order` lists group headings in their preferred order. Unlisted groups follow alphabetically,
+including groups discovered in later builds. Endpoints within each group still sort by path
+and HTTP method. An order entry for a group that doesn't exist is ignored.
+
+`hide` removes matching endpoints from web topic lists, related-topic lists, and sidebar navigation.
+Their pages are still generated and can be opened through direct URLs or explicit links.
+This setting doesn't remove entries from the binary navigation index used by Xcode.
+
+`exclude` omits matching endpoints from the generated symbol graph and endpoint pages,
+like `// docc:ignore`. Exclusion takes precedence over hiding.
+
+Both lists match whole path prefixes: `/admin` matches `/admin` and `/admin/users`,
+but not `/administrator`. Paths apply to every HTTP method. Use literal route paths,
+including capture names such as `/items/:id`; wildcards aren't supported. `/` matches all routes.
+
+A `.docc.yaml` inside the target's `.docc` catalog takes precedence over the package-root file
+and replaces it entirely. Both Vapor commands read configuration when they start, including
+in endpoints-only mode. Restart preview after changing configuration or route registrations.
+Without a configuration file, generation uses the default grouping and includes every discovered
+endpoint. Invalid keys or values stop generation with an error.
+
 ## Generating Only Endpoint Documentation
 
 Add `--vapor-endpoints-only` to generate a focused API reference:

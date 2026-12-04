@@ -86,6 +86,7 @@ let package = Package(
 package.dependencies.append(
     .package(url: "https://github.com/swiftlang/swift-syntax.git", "509.0.0"..<"605.0.0-prerelease")
 )
+package.dependencies.append(.package(url: "https://github.com/jpsim/Yams.git", "5.1.0"..<"7.0.0"))
 package.products += [
     .plugin(name: "Swift-DocC Vapor", targets: ["Swift-DocC Vapor"]),
     .plugin(name: "Swift-DocC Vapor Preview", targets: ["Swift-DocC Vapor Preview"]),
@@ -100,6 +101,7 @@ package.targets += [
                 description: "Preview Swift-DocC documentation including Vapor HTTP endpoints.")),
             dependencies: ["snippet-extract", "vapor-route-extract"], path: "VaporDocumentation/Plugins/Preview"),
     .target(name: "VaporRoutes", dependencies: [
+        .product(name: "Yams", package: "Yams"),
         .product(name: "SwiftParser", package: "swift-syntax"),
         .product(name: "SwiftSyntax", package: "swift-syntax"),
         .product(name: "SymbolKit", package: "swift-docc-symbolkit"),

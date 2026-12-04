@@ -64,14 +64,17 @@ extension CommandPlugin {
         if action == .preview {
             let target = targets[0]
             let inputs = try documentationInputs(for: target)
+            let outputPath = parsed.outputDirectory?.path ?? target.doccArchiveOutputPath(in: context)
             let arguments = parsed.doccArguments(
                 action: .preview,
                 targetKind: target.kind == .executable ? .executable : .library,
                 doccCatalogPath: inputs.generatedCatalogPath,
                 targetName: target.name,
                 symbolGraphDirectoryPath: inputs.unifiedSymbolGraphsDirectory.path,
-                outputPath: parsed.outputDirectory?.path ?? target.doccArchiveOutputPath(in: context)
+                outputPath: outputPath
             )
+            let navigation = EndpointNavigationPreview(archive: URL(fileURLWithPath: outputPath), hiddenPaths: inputs.hiddenPaths)
+            defer { withExtendedLifetime(navigation) {} }
             try preview(docc: docc, arguments: arguments, verbose: verbose)
             return
         }
@@ -82,10 +85,12 @@ extension CommandPlugin {
         let graph = DocumentationBuildGraphRunner(buildGraph: DocumentationBuildGraph(
             targets: targets.map { SourceModuleDocumentationBuildGraphTarget(sourceTarget: $0) }
         ))
+        var hiddenPaths = Set<String>()
         let archives = try graph.perform { task -> URL? in
             let target = task.target.sourceTarget
             print("Extracting symbol information for '\(target.name)'...")
             let inputs = try documentationInputs(for: target)
+            hiddenPaths.formUnion(inputs.hiddenPaths)
             let archive = intermediates.appendingPathComponent("\(target.name).doccarchive", isDirectory: true)
             let dependencies = combined ? task.dependencies.map {
                 intermediates.appendingPathComponent("\($0.target.name).doccarchive").path
@@ -100,6 +105,7 @@ extension CommandPlugin {
                 dependencyArchivePaths: dependencies
             )
             try runDocC(docc, arguments: arguments, verbose: verbose)
+            try EndpointNavigation.apply(to: archive, hiding: inputs.hiddenPaths)
             return archive
         }.compactMap { $0 }
 
@@ -118,6 +124,7 @@ extension CommandPlugin {
             }
             try? FileManager.default.removeItem(at: destination)
             try runDocC(docc, arguments: merge.remainingArguments, verbose: verbose)
+            try EndpointNavigation.apply(to: destination, hiding: hiddenPaths)
             print("Generated combined documentation archive at:\n  \(destination.standardizedFileURL.path)")
         } else {
             let output = parsed.outputDirectory ?? URL(fileURLWithPath: context.pluginWorkDirectory.string)

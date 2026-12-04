@@ -14,6 +14,7 @@ struct VaporDocumentationInputs {
     let unifiedSymbolGraphsDirectory: URL
     let targetSymbolGraphsDirectory: URL
     let generatedCatalogPath: String
+    let hiddenPaths: Set<String>
 }
 
 extension PackageManager.DocCSymbolGraphResult {
@@ -28,7 +29,10 @@ extension PackageManager.DocCSymbolGraphResult {
             sources: target.sourceFiles(withSuffix: "swift").map { $0.path.string },
             symbolGraphDirectory: unifiedSymbolGraphsDirectory,
             workingDirectory: workingDirectory, baseURL: options.baseURL,
-            warningsAsErrors: warningsAsErrors, endpointsOnly: options.endpointsOnly
+            warningsAsErrors: warningsAsErrors, endpointsOnly: options.endpointsOnly,
+            configurationFile: VaporRouteDocumentation.configurationFile(
+                packageDirectory: URL(fileURLWithPath: context.package.directory.string),
+                catalog: target.doccCatalogPath.map { URL(fileURLWithPath: $0) })
         )
         let catalogPath = try VaporRouteDocumentation.catalog(
             original: options.endpointsOnly ? nil : target.doccCatalogPath.map { URL(fileURLWithPath: $0) },
@@ -36,6 +40,8 @@ extension PackageManager.DocCSymbolGraphResult {
             workingDirectory: workingDirectory
         ).path
         return VaporDocumentationInputs(unifiedSymbolGraphsDirectory: directory,
-            targetSymbolGraphsDirectory: targetSymbolGraphsDirectory, generatedCatalogPath: catalogPath)
+            targetSymbolGraphsDirectory: targetSymbolGraphsDirectory, generatedCatalogPath: catalogPath,
+            hiddenPaths: Set(try JSONDecoder().decode([String].self,
+                from: Data(contentsOf: directory.appendingPathComponent("http/hidden-paths.json")))))
     }
 }

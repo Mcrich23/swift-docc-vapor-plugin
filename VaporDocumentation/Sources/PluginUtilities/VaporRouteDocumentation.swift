@@ -21,6 +21,12 @@ struct VaporDocumentationOptions {
 
 /// Adds route symbol graphs to a private copy of the target's documentation inputs.
 enum VaporRouteDocumentation {
+    /// A catalog-specific configuration replaces the package-wide configuration.
+    static func configurationFile(packageDirectory: URL, catalog: URL?) -> URL? {
+        let candidates = [catalog?.appendingPathComponent(".docc.yaml"), packageDirectory.appendingPathComponent(".docc.yaml")]
+        return candidates.compactMap { $0 }.first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     static func validate(baseURL: String) throws {
         guard let url = URLComponents(string: baseURL),
               url.scheme == "http" || url.scheme == "https",
@@ -50,7 +56,8 @@ enum VaporRouteDocumentation {
     }
 
     static func generate(executable: URL, module: String, sources: [String], symbolGraphDirectory: URL,
-                         workingDirectory: URL, baseURL: String, warningsAsErrors: Bool = false, endpointsOnly: Bool = false) throws -> URL {
+                         workingDirectory: URL, baseURL: String, warningsAsErrors: Bool = false, endpointsOnly: Bool = false,
+                         configurationFile: URL? = nil) throws -> URL {
         try validate(baseURL: baseURL)
         guard FileManager.default.isExecutableFile(atPath: executable.path) else {
             throw VaporRouteExtractionError("Vapor route extractor is not executable: \(executable.path)")
@@ -67,11 +74,12 @@ enum VaporRouteDocumentation {
             try FileManager.default.copyItem(at: symbolGraphDirectory, to: graphs)
         }
         let output = graphs.appendingPathComponent("http", isDirectory: true)
-        let request: [String: Any] = [
+        var request: [String: Any] = [
             "module": module, "sources": sources.sorted(),
             "symbolGraphDirectory": symbolGraphDirectory.path,
             "outputDirectory": output.path, "baseURL": baseURL, "warningsAsErrors": warningsAsErrors, "endpointsOnly": endpointsOnly,
         ]
+        if let configurationFile { request["configurationFile"] = configurationFile.path }
         let requestFile = workingDirectory.appendingPathComponent("request.json")
         try JSONSerialization.data(withJSONObject: request, options: [.sortedKeys])
             .write(to: requestFile, options: .atomic)

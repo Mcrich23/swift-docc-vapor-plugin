@@ -11,6 +11,66 @@ import XCTest
 @testable import VaporDocumentationUtilities
 
 final class VaporRouteDocumentationTests: XCTestCase {
+    func testConfigurationDiscoveryPrefersCatalogThenPackage() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let catalog = directory.appendingPathComponent("App.docc")
+        try FileManager.default.createDirectory(at: catalog, withIntermediateDirectories: true)
+        XCTAssertNil(VaporRouteDocumentation.configurationFile(packageDirectory: directory, catalog: catalog))
+        let shared = directory.appendingPathComponent(".docc.yaml")
+        try "endpoints: {}".write(to: shared, atomically: true, encoding: .utf8)
+        XCTAssertEqual(VaporRouteDocumentation.configurationFile(packageDirectory: directory, catalog: catalog), shared)
+        let local = catalog.appendingPathComponent(".docc.yaml")
+        try "endpoints: {}".write(to: local, atomically: true, encoding: .utf8)
+        XCTAssertEqual(VaporRouteDocumentation.configurationFile(packageDirectory: directory, catalog: catalog), local)
+    }
+
+    func testNavigationHidingPreservesPagesAndExplicitReferences() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("index"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: directory.appendingPathComponent("data"), withIntermediateDirectories: true)
+        let hidden = "/documentation/app/http-get-_2fadmin"
+        let visible = "/documentation/app/http-get-_2fitems"
+        let hiddenID = "doc://App/documentation/App/HTTP-GET-_2Fadmin"
+        let visibleID = "doc://App/documentation/App/HTTP-GET-_2Fitems"
+        let page: [String: Any] = [
+            "topicSections": [["title": "Admin", "identifiers": [hiddenID]],
+                              ["title": "Items", "identifiers": [hiddenID, visibleID]]],
+            "seeAlsoSections": [["title": "Related", "identifiers": [hiddenID]]],
+            "references": [hiddenID: ["url": hidden]],
+        ]
+        let index: [String: Any] = ["interfaceLanguages": ["swift": [["path": "/documentation/app", "children": [
+            ["title": "Admin", "type": "groupMarker"], ["path": hidden, "type": "httpRequest"],
+            ["title": "Items", "type": "groupMarker"], ["path": visible, "type": "httpRequest"],
+            ["title": "Trailing", "type": "groupMarker"], ["path": hidden + "/id", "type": "httpParameter"],
+        ]]]]]
+        let indexFile = directory.appendingPathComponent("index/index.json")
+        let pageFile = directory.appendingPathComponent("data/endpoints.json")
+        let hiddenFile = directory.appendingPathComponent("data/hidden.json")
+        let hiddenPage = Data("{\"abstract\":\"Still accessible\"}".utf8)
+        try hiddenPage.write(to: hiddenFile)
+        try JSONSerialization.data(withJSONObject: page).write(to: pageFile)
+        try JSONSerialization.data(withJSONObject: index).write(to: indexFile)
+        try EndpointNavigation.apply(to: directory, hiding: [hidden])
+        let filtered = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: pageFile)) as? [String: Any])
+        let topics = try XCTUnwrap(filtered["topicSections"] as? [[String: Any]])
+        XCTAssertEqual(topics.count, 1)
+        XCTAssertEqual(topics.first?["identifiers"] as? [String], [visibleID])
+        XCTAssertEqual((filtered["seeAlsoSections"] as? [Any])?.count, 0)
+        XCTAssertNotNil((filtered["references"] as? [String: Any])?[hiddenID])
+        let filteredIndex = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: indexFile)) as? [String: Any])
+        let languages = try XCTUnwrap(filteredIndex["interfaceLanguages"] as? [String: [[String: Any]]])
+        let children = try XCTUnwrap(languages["swift"]?.first?["children"] as? [[String: Any]])
+        XCTAssertEqual(children.count, 2)
+        XCTAssertEqual(children.first?["title"] as? String, "Items")
+        XCTAssertEqual(children.last?["path"] as? String, visible)
+        XCTAssertEqual(try Data(contentsOf: hiddenFile), hiddenPage)
+        let firstPass = try Data(contentsOf: indexFile)
+        try EndpointNavigation.apply(to: directory, hiding: [hidden])
+        XCTAssertEqual(try Data(contentsOf: indexFile), firstPass)
+    }
+
     func testCatalogPreservesAuthoredContentAndHandlesFilenameCollision() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -50,12 +110,13 @@ final class VaporRouteDocumentationTests: XCTestCase {
         try Data().write(to: stale)
         XCTAssertThrowsError(try VaporRouteDocumentation.generate(executable: URL(fileURLWithPath: "/usr/bin/false"),
             module: "App", sources: [], symbolGraphDirectory: graphs, workingDirectory: working,
-            baseURL: "https://example.test"))
+            baseURL: "https://example.test", configurationFile: directory.appendingPathComponent(".docc.yaml")))
         XCTAssertFalse(FileManager.default.fileExists(atPath: stale.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: graphs.appendingPathComponent("App.symbols.json").path))
         let request = try XCTUnwrap(JSONSerialization.jsonObject(with:
             Data(contentsOf: working.appendingPathComponent("request.json"))) as? [String: Any])
         XCTAssertEqual(request["baseURL"] as? String, "https://example.test")
+        XCTAssertEqual(request["configurationFile"] as? String, directory.appendingPathComponent(".docc.yaml").path)
     }
 
     func testSuccessfulProcessMustProduceGraph() throws {

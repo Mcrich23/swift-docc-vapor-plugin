@@ -180,13 +180,15 @@ public enum HTTPGraph {
     }
 
     /// Curate endpoints using DocC topic sections, without changing their symbol paths.
-    public static func endpointCuration(module: String, routes: [ExtractedRoute]) -> String {
+    public static func endpointCuration(module: String, routes: [ExtractedRoute],
+                                        configuration: DocumentationConfiguration = .init()) -> String {
         let groups = Dictionary(grouping: routes) { route in
             let components = route.path.split(separator: "/")
             return "/" + components.prefix(2).joined(separator: "/")
         }
         var lines = ["# Endpoints", "", "Browse HTTP endpoints by route prefix.", "", "## Topics"]
-        for prefix in groups.keys.sorted() {
+        let preferred = configuration.order.filter { groups[$0] != nil }
+        for prefix in preferred + groups.keys.filter({ !preferred.contains($0) }).sorted() {
             let title = prefix.map { "\\`*_[]<>#".contains($0) ? "\\" + String($0) : String($0) }.joined()
             lines += ["", "### \(title)", ""]
             for route in groups[prefix]!.sorted(by: { ($0.path, $0.method) < ($1.path, $1.method) }) {
@@ -202,6 +204,10 @@ public enum HTTPGraph {
             ((65...90).contains(byte) || (97...122).contains(byte) || (48...57).contains(byte))
                 ? String(UnicodeScalar(byte)) : String(format: "_%02X", byte)
         }.joined()
+    }
+
+    public static func navigationPath(module: String, route: ExtractedRoute) -> String {
+        "/documentation/\(module)/\(symbolPath(for: route))".lowercased()
     }
 
     // Copied comments keep the handler's lexical scope, even when mounted at several URLs.

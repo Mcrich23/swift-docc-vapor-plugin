@@ -9,7 +9,8 @@ swift package generate-vapor-documentation --target Server \
 ```
 
 See [Documenting Vapor Routes](Documentation/Documenting%20Vapor%20Routes.md) for
-registration support, exclusion comments, and type selection.
+registration support, exclusion comments, type selection, and optional `.docc.yaml`
+settings for topic order, hiding, and exclusion.
 
 ## Isolation from upstream
 
