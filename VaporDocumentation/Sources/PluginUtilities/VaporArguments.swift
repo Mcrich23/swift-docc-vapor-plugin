@@ -40,7 +40,7 @@ struct VaporArguments {
         return text.replacingOccurrences(of: "PLUGIN OPTIONS:", with: """
         VAPOR OPTIONS:
           --vapor-routes <base-url>  The HTTP(S) service base URL (required).
-          --vapor-endpoints-only    Include only endpoints and referenced local types.
+          --vapor-endpoints-only    Filter symbols to endpoints and referenced local types, keeping authored documentation.
 
         Optional .docc.yaml settings control endpoint topic order, hiding, and exclusion.
 

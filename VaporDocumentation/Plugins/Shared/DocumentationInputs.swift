@@ -35,7 +35,7 @@ extension PackageManager.DocCSymbolGraphResult {
                 catalog: target.doccCatalogPath.map { URL(fileURLWithPath: $0) })
         )
         let catalogPath = try VaporRouteDocumentation.catalog(
-            original: options.endpointsOnly ? nil : target.doccCatalogPath.map { URL(fileURLWithPath: $0) },
+            original: target.doccCatalogPath.map { URL(fileURLWithPath: $0) },
             generatedPage: directory.appendingPathComponent("http/VaporEndpoints.md"),
             workingDirectory: workingDirectory
         ).path
