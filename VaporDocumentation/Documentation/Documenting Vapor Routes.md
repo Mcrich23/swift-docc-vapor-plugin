@@ -103,10 +103,12 @@ enum cases, and associated types. Nested types are included when referenced. It 
 request body types. Types must be present in the selected target's compiler symbol graphs.
 
 Swift handler pages and unrelated symbols are omitted. A nested type may retain a minimal parent
-page to preserve its qualified path, without including that parent's unrelated members. This mode
-uses the generated Endpoints catalog rather than the target's authored documentation catalog, so
-unrelated articles and documentation extensions are not included. Without this flag, generation
-continues to include the full Swift documentation and authored catalog.
+page to preserve its qualified path, without including that parent's unrelated members.
+
+The target's authored documentation catalog is retained, including articles and assets. The flag
+filters Swift symbols, so keep API guides in the catalog and link only to symbols available in
+this mode. Documentation extensions for omitted symbols cannot resolve. Without this flag,
+generation includes the full Swift documentation and authored catalog.
 
 The option also works with `preview-vapor-documentation` and requires `--vapor-routes`.
 
